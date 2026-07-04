@@ -14,7 +14,7 @@ const initialState: PortalUser[] = [
   { id: "usr-2", name: "Kyaw Min", email: "kyawmin@merchant.com", role: "Manager", status: "Active", lastLogin: "03-Jul-2026 09:47" },
   { id: "usr-3", name: "Thida Aung", email: "thida@merchant.com", role: "Finance", status: "Active", lastLogin: "02-Jul-2026 16:30" },
   { id: "usr-4", name: "Zaw Zaw", email: "zawzaw@merchant.com", role: "Frontline Staff", status: "Active", lastLogin: "03-Jul-2026 08:55" },
-  { id: "usr-5", name: "Hnin Wai", email: "hninwai@merchant.com", role: "Frontline Staff", status: "Invited", lastLogin: "—" },
+  { id: "usr-5", name: "Hnin Wai", email: "hninwai@merchant.com", role: "Merchant", status: "Active", lastLogin: "04-Jul-2026 08:55" },
 ];
 
 const usersSlice = createSlice({

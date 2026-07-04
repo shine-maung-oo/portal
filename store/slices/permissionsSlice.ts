@@ -22,7 +22,7 @@ const initialState: PermissionsState = {
   Manager: ["dashboard", "transactions", "operators", "audit", "profile"],
   Finance: ["dashboard", "reports", "balance", "profile"],
   "Frontline Staff": ["dashboard", "transactions", "profile"],
-  Merchant: [],
+  Merchant: ["dashboard", "transactions", "reports", "balance", "profile"],
 };
 
 const permissionsSlice = createSlice({

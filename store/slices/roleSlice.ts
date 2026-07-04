@@ -5,6 +5,7 @@ export const ROLE_SCOPE: Record<string, string[]> = {
   Manager: ["dashboard", "transactions", "operators", "audit", "profile"],
   Finance: ["dashboard", "reports", "balance", "profile"],
   "Frontline Staff": ["dashboard", "transactions", "profile"],
+  Merchant: ["dashboard", "transactions", "reports", "balance", "profile"],
 };
 
 interface RoleState {

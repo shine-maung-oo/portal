@@ -168,7 +168,7 @@ function Login() {
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
           <div style={{ fontSize: 11.5, color: C.textMuted, marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 }}>Quick demo login</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {["Admin", "Manager", "Finance", "Frontline Staff"].map((r) => (
+            {["Admin", "Manager", "Finance", "Frontline Staff", "Merchant"].map((r) => (
               <button key={r} onClick={() => demoLogin(r)} style={{ fontSize: 11.5, fontWeight: 600, color: C.primary, background: "#EAF1FB", border: "none", borderRadius: 20, padding: "5px 10px", cursor: "pointer" }}>{r}</button>
             ))}
           </div>
