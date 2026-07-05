@@ -15,6 +15,21 @@ pnpm dev
 
 Open http://localhost:3000 — you'll land on the **Login** screen.
 
+## Styling
+
+Fully converted to **Tailwind CSS utility classes** (no inline `style` for
+layout/spacing/color, except a few chart color props that recharts requires
+as raw values). This fixes a real bug from the earlier version: inline
+`style` always beats a CSS class in specificity, so a hand-written responsive
+media-query rule silently lost to an inline `gridTemplateColumns`. With
+Tailwind, breakpoints live in the className itself (`grid-cols-1
+lg:grid-cols-[1.3fr_1fr]`), so there's no separate rule to lose that fight.
+Brand colors and fonts are wired into `tailwind.config.ts` (`primary`,
+`primaryLight`, `navy`, `sidebar`, `sidebarMuted`, `ink`, `muted`, `line`,
+`success`, `danger`, `warning`) and `app/globals.css` (Google Fonts import +
+the sync-pulse keyframe), so you can use plain class names like `bg-primary`
+or `text-danger` anywhere.
+
 ## Login
 
 There's no real backend, so authentication is mocked against the seeded
@@ -48,7 +63,7 @@ Staff and see how the sidebar changes. Logout is in the user menu (top right).
   Balance & Credit has a trend chart, utilization bar, and an API configs
   table; Operator Status shows latency, 30-day uptime, and last incident;
   Security · Keys has a full rotation history and a real "download public
-  key" action; Profile has registration/tax/bank fields and
+  key" action; Merchant Profile has registration/tax/bank fields and
   notification toggles.
 - **Responsive, collapsible sidebar**: a chevron toggle collapses it to
   icons-only on desktop; below 1024px it becomes an off-canvas drawer opened

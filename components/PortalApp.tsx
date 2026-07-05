@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
   LayoutDashboard, ArrowLeftRight, FileBarChart2, ShieldCheck, Wallet, Radio,
   Users, Building2, KeyRound, UserCog, ChevronDown, ChevronRight, ChevronsLeft,
@@ -20,20 +20,8 @@ import { addAuditEntry } from "@/store/slices/auditSlice";
 import { rotateKey } from "@/store/slices/securitySlice";
 import { updateProfile } from "@/store/slices/profileSlice";
 
-const C = {
-  navy: "#032F5B",
-  primary: "#115A9D",
-  primaryLight: "#2A81C6",
-  bg: "#F5F7FA",
-  sidebar: "#032F5B",
-  sidebarText: "#8FA9C3",
-  success: "#1E9E6C",
-  danger: "#D64545",
-  warning: "#D98C1F",
-  border: "#E3E8EE",
-  text: "#16213B",
-  textMuted: "#6B6D6E",
-};
+/* Chart colors only — recharts needs real color strings, not classNames */
+const CHART = { primary: "#115A9D", primaryLight: "#2A81C6", line: "#E3E8EE", muted: "#6B6D6E" };
 
 const NAV_GROUPS = [
   { id: "usermgmt", label: "User Management", icon: Users, children: ["users", "roles", "permissions"] },
@@ -54,69 +42,74 @@ const NAV_ITEMS: Record<string, { label: string; icon: any }> = {
 };
 const NAV_ORDER = ["dashboard", "transactions", "reports", "audit", "balance", "operators", "merchants", "usermgmt", "security", "profile"];
 
+/* ---------------- shared class tokens ---------------- */
+const CARD = "bg-white border border-line rounded-xl";
+const INPUT = "w-full px-2.5 py-2 rounded-lg border border-line text-[13.5px]";
+const TH = "text-left px-3.5 py-2.5 text-[11px] text-muted font-bold uppercase tracking-wide bg-slate-50 whitespace-nowrap";
+const TD = "px-3.5 py-2.5 border-t border-line text-[13px]";
+const MONO = "font-mono text-[12.5px]";
+
 function SyncPulse({ ok = true, size = 9 }: { ok?: boolean; size?: number }) {
-  const color = ok ? C.primaryLight : C.danger;
+  const dot = ok ? "bg-primaryLight" : "bg-danger";
   return (
-    <span style={{ position: "relative", display: "inline-flex", width: size, height: size, flexShrink: 0 }}>
-      <span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: color, opacity: 0.4, animation: "atPulse 1.6s ease-out infinite" }} />
-      <span style={{ position: "relative", width: size, height: size, borderRadius: "50%", background: color }} />
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <span className={`absolute inset-0 rounded-full opacity-40 animate-sync-pulse ${dot}`} />
+      <span className={`relative rounded-full ${dot}`} style={{ width: size, height: size }} />
     </span>
   );
 }
-function StatCard({ label, value, sub, accent }: { label: string; value: string | number; sub?: string; accent?: string }) {
+function StatCard({ label, value, sub, accentClass }: { label: string; value: string | number; sub?: string; accentClass?: string }) {
   return (
-    <div className="card" style={{ padding: "16px 18px", flex: "1 1 160px", minWidth: 160 }}>
-      <div style={{ fontSize: 12.5, color: C.textMuted, marginBottom: 6 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 700, color: C.text, fontFamily: "'Space Grotesk', sans-serif" }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: accent || C.textMuted, marginTop: 4 }}>{sub}</div>}
+    <div className={`${CARD} p-4 flex-1 min-w-[160px]`}>
+      <div className="text-[12.5px] text-muted mb-1.5">{label}</div>
+      <div className="text-[22px] font-bold text-ink font-display">{value}</div>
+      {sub && <div className={`text-xs mt-1 ${accentClass || "text-muted"}`}>{sub}</div>}
     </div>
   );
 }
 function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; fg: string }> = {
-    Success: { bg: "#E4F5EE", fg: C.success }, Active: { bg: "#E4F5EE", fg: C.success },
-    Failed: { bg: "#FBEAEA", fg: C.danger }, Suspended: { bg: "#FBEAEA", fg: C.danger }, Revoked: { bg: "#FBEAEA", fg: C.danger },
-    Pending: { bg: "#FCF2E0", fg: C.warning }, Invited: { bg: "#FCF2E0", fg: C.warning }, "Pending Review": { bg: "#FCF2E0", fg: C.warning },
+  const map: Record<string, string> = {
+    Success: "bg-emerald-50 text-success", Active: "bg-emerald-50 text-success",
+    Failed: "bg-red-50 text-danger", Suspended: "bg-red-50 text-danger", Revoked: "bg-red-50 text-danger",
+    Pending: "bg-amber-50 text-warning", Invited: "bg-amber-50 text-warning", "Pending Review": "bg-amber-50 text-warning",
   };
-  const s = map[status] || map.Pending;
-  return <span style={{ background: s.bg, color: s.fg, fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 20, whiteSpace: "nowrap" }}>{status}</span>;
+  return <span className={`text-[11.5px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${map[status] || map.Pending}`}>{status}</span>;
 }
 function SectionTitle({ children, desc, action }: { children: React.ReactNode; desc?: string; action?: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 18, flexWrap: "wrap" }}>
+    <div className="flex justify-between items-start gap-3 flex-wrap mb-5">
       <div>
-        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 19, fontWeight: 700, color: C.text, margin: 0 }}>{children}</h2>
-        {desc && <p style={{ fontSize: 13, color: C.textMuted, margin: "4px 0 0", maxWidth: 560 }}>{desc}</p>}
+        <h2 className="font-display text-[19px] font-bold text-ink m-0">{children}</h2>
+        {desc && <p className="text-[13px] text-muted mt-1 mb-0 max-w-[560px]">{desc}</p>}
       </div>
       {action}
     </div>
   );
 }
 function Btn({ children, onClick, variant = "primary", disabled, type = "button" }: any) {
-  const styles: Record<string, React.CSSProperties> = {
-    primary: { background: disabled ? C.textMuted : C.primary, color: "#fff" },
-    ghost: { background: "#EAF1FB", color: C.primary },
-    danger: { background: "#FBEAEA", color: C.danger },
+  const styles: Record<string, string> = {
+    primary: disabled ? "bg-muted text-white" : "bg-primary text-white",
+    ghost: "bg-[#EAF1FB] text-primary",
+    danger: "bg-red-50 text-danger",
   };
   return (
-    <button type={type} disabled={disabled} onClick={onClick} style={{
-      display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, border: "none",
-      borderRadius: 8, padding: "8px 14px", cursor: disabled ? "not-allowed" : "pointer", ...styles[variant],
-    }}>{children}</button>
+    <button type={type} disabled={disabled} onClick={onClick}
+      className={`inline-flex items-center gap-1.5 text-[13px] font-semibold border-none rounded-lg px-3.5 py-2 ${disabled ? "cursor-not-allowed" : "cursor-pointer"} ${styles[variant]}`}>
+      {children}
+    </button>
   );
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div style={{ marginBottom: 12 }}><div style={{ fontSize: 12.5, color: C.textMuted, marginBottom: 5 }}>{label}</div>{children}</div>;
+  return <div className="mb-3"><div className="text-[12.5px] text-muted mb-1.5">{label}</div>{children}</div>;
 }
-const inputStyle: React.CSSProperties = { width: "100%", padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 13.5, boxSizing: "border-box" };
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(3,25,47,0.45)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} className="card" style={{ width: "100%", maxWidth: 440, maxHeight: "90vh", overflow: "auto", padding: 22 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <h3 style={{ margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontSize: 16, fontWeight: 700 }}>{title}</h3>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: C.textMuted }}><X size={18} /></button>
+    <div onClick={onClose} className="fixed inset-0 bg-navy/45 z-[100] flex items-center justify-center p-4">
+      <div onClick={(e) => e.stopPropagation()} className={`${CARD} w-full max-w-[440px] max-h-[90vh] overflow-auto p-6`}>
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="m-0 font-display text-base font-bold">{title}</h3>
+          <button onClick={onClose} className="bg-transparent border-none cursor-pointer text-muted"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -147,29 +140,29 @@ function Login() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: C.bg, padding: 16 }}>
-      <div className="card" style={{ width: "100%", maxWidth: 380, padding: "32px 28px" }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 6 }}>
+    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
+      <div className={`${CARD} w-full max-w-[380px] p-8`}>
+        <div className="flex justify-center mb-1.5">
           <svg width="46" height="46" viewBox="0 0 100 100">
-            <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={C.primaryLight} /><stop offset="1" stopColor={C.navy} /></linearGradient></defs>
+            <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={CHART.primaryLight} /><stop offset="1" stopColor="#032F5B" /></linearGradient></defs>
             <rect x="18" y="15" width="20" height="70" fill="url(#lg)" rx="3" />
             <rect x="62" y="15" width="20" height="70" fill="url(#lg)" rx="3" />
             <path d="M38 50 Q50 30 62 50 Q50 70 38 50 Z" fill="url(#lg)" />
           </svg>
         </div>
-        <div style={{ textAlign: "center", fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 20, color: C.navy }}>Byte Bridges</div>
-        <div style={{ textAlign: "center", fontSize: 12, color: C.textMuted, marginBottom: 22 }}>AnyTop Merchant Portal</div>
+        <div className="text-center font-display font-bold text-xl text-navy">Byte Bridges</div>
+        <div className="text-center text-xs text-muted mb-6">AnyTop Merchant Portal</div>
         <form onSubmit={submit}>
-          <Field label="Email"><input style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@merchant.com" /></Field>
-          <Field label="Password"><input style={inputStyle} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" /></Field>
-          {error && <div style={{ color: C.danger, fontSize: 12.5, marginBottom: 10 }}>{error}</div>}
-          <button type="submit" style={{ width: "100%", background: C.primary, color: "#fff", border: "none", borderRadius: 8, padding: "10px 0", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>Sign in</button>
+          <Field label="Email"><input className={INPUT} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@merchant.com" /></Field>
+          <Field label="Password"><input className={INPUT} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" /></Field>
+          {error && <div className="text-danger text-[12.5px] mb-2.5">{error}</div>}
+          <button type="submit" className="w-full bg-primary text-white border-none rounded-lg py-2.5 font-bold text-sm cursor-pointer">Sign in</button>
         </form>
-        <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
-          <div style={{ fontSize: 11.5, color: C.textMuted, marginBottom: 8, textTransform: "uppercase", letterSpacing: 0.4 }}>Quick demo login</div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div className="mt-5 pt-4 border-t border-line">
+          <div className="text-[11.5px] text-muted mb-2 uppercase tracking-wide">Quick demo login</div>
+          <div className="flex gap-1.5 flex-wrap">
             {["Admin", "Manager", "Finance", "Frontline Staff", "Merchant"].map((r) => (
-              <button key={r} onClick={() => demoLogin(r)} style={{ fontSize: 11.5, fontWeight: 600, color: C.primary, background: "#EAF1FB", border: "none", borderRadius: 20, padding: "5px 10px", cursor: "pointer" }}>{r}</button>
+              <button key={r} onClick={() => demoLogin(r)} className="text-[11.5px] font-semibold text-primary bg-[#EAF1FB] border-none rounded-full px-2.5 py-1.5 cursor-pointer">{r}</button>
             ))}
           </div>
         </div>
@@ -190,31 +183,31 @@ function Dashboard() {
   return (
     <div>
       <SectionTitle desc="Real-time visibility into overall transaction volumes, success rates, and spending across all merchants.">Operational dashboard</SectionTitle>
-      <div style={{ display: "flex", gap: 14, marginBottom: 22, flexWrap: "wrap" }}>
+      <div className="flex gap-3.5 mb-6 flex-wrap">
         <StatCard label="Total transactions (today)" value={total} />
-        <StatCard label="Success rate" value={`${Math.round((success / total) * 100)}%`} accent={C.success} sub={`${success} of ${total} succeeded`} />
+        <StatCard label="Success rate" value={`${Math.round((success / total) * 100)}%`} accentClass="text-success" sub={`${success} of ${total} succeeded`} />
         <StatCard label="Total spend (successful)" value={`${spend.toLocaleString()} MMK`} />
         <StatCard label="Fees collected" value={`${fees.toLocaleString()} MMK`} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16 }} className="dash-grid">
-        <div className="card" style={{ padding: "18px 20px" }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, marginBottom: 12 }}>Volume by operator</div>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
+        <div className={`${CARD} p-5`}>
+          <div className="text-[13.5px] font-bold text-ink mb-3">Volume by operator</div>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={operators} barSize={40}>
-              <CartesianGrid vertical={false} stroke={C.border} />
-              <XAxis dataKey="name" tick={{ fontSize: 12, fill: C.textMuted }} axisLine={{ stroke: C.border }} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: "#F4F6FA" }} contentStyle={{ borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 12.5 }} />
-              <Bar dataKey="volume" fill={C.primaryLight} radius={[6, 6, 0, 0]} />
+              <CartesianGrid vertical={false} stroke={CHART.line} />
+              <XAxis dataKey="name" tick={{ fontSize: 12, fill: CHART.muted }} axisLine={{ stroke: CHART.line }} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: CHART.muted }} axisLine={false} tickLine={false} />
+              <Tooltip cursor={{ fill: "#F4F6FA" }} contentStyle={{ borderRadius: 8, border: `1px solid ${CHART.line}`, fontSize: 12.5 }} />
+              <Bar dataKey="volume" fill={CHART.primaryLight} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div className="card" style={{ padding: "18px 20px" }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text, marginBottom: 12 }}>Recent activity</div>
+        <div className={`${CARD} p-5`}>
+          <div className="text-[13.5px] font-bold text-ink mb-3">Recent activity</div>
           {audit.slice(0, 5).map((a, i) => (
-            <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: i === 0 ? "none" : `1px solid ${C.border}`, fontSize: 12.5 }}>
-              <span style={{ color: C.textMuted, fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5, minWidth: 78 }}>{a.time}</span>
-              <span style={{ color: C.text }}>{a.action}</span>
+            <div key={i} className={`flex gap-2.5 py-2 text-[12.5px] ${i === 0 ? "" : "border-t border-line"}`}>
+              <span className="text-muted font-mono text-[11.5px] min-w-[78px]">{a.time}</span>
+              <span className="text-ink">{a.action}</span>
             </div>
           ))}
         </div>
@@ -250,43 +243,42 @@ function Transactions() {
   return (
     <div>
       <SectionTitle desc="Searchable log of all top-up activity across merchants. Retry is guarded by duplicate-prevention logic.">Top-up transactions</SectionTitle>
-      <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-        <div style={{ position: "relative", flex: "1 1 260px", maxWidth: 320 }}>
-          <Search size={15} style={{ position: "absolute", left: 10, top: 10, color: C.textMuted }} />
-          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search ID, phone, or merchant"
-            style={{ ...inputStyle, padding: "8px 10px 8px 32px" }} />
+      <div className="flex gap-2.5 mb-3.5 flex-wrap">
+        <div className="relative flex-1 min-w-[220px] max-w-[320px]">
+          <Search size={15} className="absolute left-2.5 top-2.5 text-muted" />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search ID, phone, or merchant" className={`${INPUT} pl-8`} />
         </div>
-        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} style={{ ...inputStyle, width: "auto" }}>
+        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={`${INPUT} !w-auto`}>
           {["All", "Success", "Failed", "Pending"].map((s) => <option key={s}>{s}</option>)}
         </select>
       </div>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr>{["Transaction ID", "Phone", "Merchant", "Operator", "Channel", "Amount", "Fee", "Status", "Time", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[720px]">
+          <thead><tr>{["Transaction ID", "Phone", "Merchant", "Operator", "Channel", "Amount", "Fee", "Status", "Time", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>
             {paged.map((t) => (
               <tr key={t.id}>
-                <td className="mono">{t.id}</td>
-                <td className="mono">{t.phone}</td>
-                <td>{t.merchant}</td>
-                <td>{t.operator}</td>
-                <td>{t.channel}</td>
-                <td>{t.amount.toLocaleString()} MMK</td>
-                <td>{t.fee.toLocaleString()} MMK</td>
-                <td><StatusBadge status={t.status} /></td>
-                <td style={{ color: C.textMuted }}>{t.time}</td>
-                <td style={{ textAlign: "right" }}>{t.status === "Failed" && <Btn variant="ghost" onClick={() => retry(t.id)}><RefreshCw size={12} /> Retry</Btn>}</td>
+                <td className={`${TD} ${MONO}`}>{t.id}</td>
+                <td className={`${TD} ${MONO}`}>{t.phone}</td>
+                <td className={TD}>{t.merchant}</td>
+                <td className={TD}>{t.operator}</td>
+                <td className={TD}>{t.channel}</td>
+                <td className={TD}>{t.amount.toLocaleString()} MMK</td>
+                <td className={TD}>{t.fee.toLocaleString()} MMK</td>
+                <td className={TD}><StatusBadge status={t.status} /></td>
+                <td className={`${TD} text-muted`}>{t.time}</td>
+                <td className={`${TD} text-right`}>{t.status === "Failed" && <Btn variant="ghost" onClick={() => retry(t.id)}><RefreshCw size={12} /> Retry</Btn>}</td>
               </tr>
             ))}
-            {paged.length === 0 && <tr><td colSpan={10} style={{ padding: 24, textAlign: "center", color: C.textMuted }}>No transactions match your filters.</td></tr>}
+            {paged.length === 0 && <tr><td colSpan={10} className="p-6 text-center text-muted">No transactions match your filters.</td></tr>}
           </tbody>
         </table>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, fontSize: 12.5, color: C.textMuted }}>
+      <div className="flex justify-between items-center mt-3 text-[12.5px] text-muted flex-wrap gap-2">
         <span>Showing {paged.length} of {filtered.length} — page size {pageSize}</span>
-        <div style={{ display: "flex", gap: 6 }}>
+        <div className="flex gap-1.5">
           <Btn variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Prev</Btn>
-          <span style={{ padding: "8px 4px" }}>Page {page} / {pageCount}</span>
+          <span className="px-1 py-2">Page {page} / {pageCount}</span>
           <Btn variant="ghost" disabled={page >= pageCount} onClick={() => setPage((p) => p + 1)}>Next</Btn>
         </div>
       </div>
@@ -323,36 +315,36 @@ function Reports() {
   return (
     <div>
       <SectionTitle desc="Filter transactional and billing data, then export for reconciliation.">Financial reporting</SectionTitle>
-      <div style={{ display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
+      <div className="flex gap-3.5 mb-5 flex-wrap">
         <StatCard label="Filtered volume" value={`${volume.toLocaleString()} MMK`} />
         <StatCard label="Fees collected" value={`${feeTotal.toLocaleString()} MMK`} />
         <StatCard label="Net settlement" value={`${(volume - feeTotal).toLocaleString()} MMK`} />
       </div>
-      <div className="card" style={{ padding: "18px 20px", marginBottom: 20 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}>Volume trend — last 7 days (millions MMK)</div>
+      <div className={`${CARD} p-5 mb-5`}>
+        <div className="text-[13.5px] font-bold mb-3">Volume trend — last 7 days (millions MMK)</div>
         <ResponsiveContainer width="100%" height={180}>
           <LineChart data={byDay}>
-            <CartesianGrid vertical={false} stroke={C.border} />
-            <XAxis dataKey="day" tick={{ fontSize: 11.5, fill: C.textMuted }} axisLine={{ stroke: C.border }} tickLine={false} />
-            <YAxis tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} />
-            <Tooltip contentStyle={{ borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 12.5 }} />
-            <Line type="monotone" dataKey="vol" stroke={C.primary} strokeWidth={2.5} dot={{ r: 3 }} />
+            <CartesianGrid vertical={false} stroke={CHART.line} />
+            <XAxis dataKey="day" tick={{ fontSize: 11.5, fill: CHART.muted }} axisLine={{ stroke: CHART.line }} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: CHART.muted }} axisLine={false} tickLine={false} />
+            <Tooltip contentStyle={{ borderRadius: 8, border: `1px solid ${CHART.line}`, fontSize: 12.5 }} />
+            <Line type="monotone" dataKey="vol" stroke={CHART.primary} strokeWidth={2.5} dot={{ r: 3 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
-        <select value={operator} onChange={(e) => setOperator(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
+      <div className="flex gap-2.5 items-center mb-4 flex-wrap">
+        <select value={operator} onChange={(e) => setOperator(e.target.value)} className={`${INPUT} !w-auto`}>
           <option>All</option>{operators.map((o) => <option key={o.name}>{o.name}</option>)}
         </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${INPUT} !w-auto`}>
           {["All", "Success", "Failed", "Pending"].map((s) => <option key={s}>{s}</option>)}
         </select>
-        <input type="date" defaultValue="2026-07-01" style={{ ...inputStyle, width: "auto" }} />
-        <span style={{ color: C.textMuted, fontSize: 13 }}>to</span>
-        <input type="date" defaultValue="2026-07-03" style={{ ...inputStyle, width: "auto" }} />
-        <div style={{ marginLeft: "auto" }}><Btn onClick={exportCsv}><Download size={14} /> Export CSV</Btn></div>
+        <input type="date" defaultValue="2026-07-01" className={`${INPUT} !w-auto`} />
+        <span className="text-muted text-[13px]">to</span>
+        <input type="date" defaultValue="2026-07-03" className={`${INPUT} !w-auto`} />
+        <div className="ml-auto"><Btn onClick={exportCsv}><Download size={14} /> Export CSV</Btn></div>
       </div>
-      <p style={{ fontSize: 12.5, color: C.textMuted }}>{filteredRows.length} row(s) match the current filters and will be included in the export.</p>
+      <p className="text-[12.5px] text-muted">{filteredRows.length} row(s) match the current filters and will be included in the export.</p>
     </div>
   );
 }
@@ -369,21 +361,21 @@ function AuditLogs() {
   return (
     <div>
       <SectionTitle desc="Chronological log of actions taken within the portal, tagged with staff member and IP address.">Audit logs</SectionTitle>
-      <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-        <select value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)} style={{ ...inputStyle, width: "auto" }}>{staffOptions.map((s) => <option key={s}>{s}</option>)}</select>
-        <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} style={{ ...inputStyle, width: "auto" }}>{moduleOptions.map((s) => <option key={s}>{s}</option>)}</select>
+      <div className="flex gap-2.5 mb-3.5 flex-wrap">
+        <select value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)} className={`${INPUT} !w-auto`}>{staffOptions.map((s) => <option key={s}>{s}</option>)}</select>
+        <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className={`${INPUT} !w-auto`}>{moduleOptions.map((s) => <option key={s}>{s}</option>)}</select>
       </div>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr>{["Time", "Staff", "Module", "Action", "IP Address"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[620px]">
+          <thead><tr>{["Time", "Staff", "Module", "Action", "IP Address"].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>
             {filtered.map((a, i) => (
               <tr key={i}>
-                <td className="mono" style={{ color: C.textMuted }}>{a.time}</td>
-                <td style={{ fontWeight: 600 }}>{a.staff}</td>
-                <td>{a.module}</td>
-                <td>{a.action}</td>
-                <td className="mono" style={{ color: C.textMuted }}>{a.ip}</td>
+                <td className={`${TD} ${MONO} text-muted`}>{a.time}</td>
+                <td className={`${TD} font-semibold`}>{a.staff}</td>
+                <td className={TD}>{a.module}</td>
+                <td className={TD}>{a.action}</td>
+                <td className={`${TD} ${MONO} text-muted`}>{a.ip}</td>
               </tr>
             ))}
           </tbody>
@@ -400,38 +392,38 @@ function Balance() {
   return (
     <div>
       <SectionTitle desc="Real-time tracking of prepaid float balance, credit limit, and active API configurations.">Balance & credit monitor</SectionTitle>
-      <div style={{ display: "flex", gap: 14, marginBottom: 20, flexWrap: "wrap" }}>
+      <div className="flex gap-3.5 mb-5 flex-wrap">
         <StatCard label="Prepaid float balance" value={`${b.floatBalance.toLocaleString()} MMK`} />
         <StatCard label="Credit limit" value={`${b.creditLimit.toLocaleString()} MMK`} />
-        <StatCard label="Credit utilized" value={`${utilization}%`} accent={utilization > 85 ? C.danger : C.warning} sub={`${b.creditUsed.toLocaleString()} MMK used`} />
+        <StatCard label="Credit utilized" value={`${utilization}%`} accentClass={utilization > 85 ? "text-danger" : "text-warning"} sub={`${b.creditUsed.toLocaleString()} MMK used`} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 16 }} className="dash-grid">
-        <div className="card" style={{ padding: "18px 20px" }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 12 }}>Balance trend — last 7 days</div>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
+        <div className={`${CARD} p-5`}>
+          <div className="text-[13.5px] font-bold mb-3">Balance trend — last 7 days</div>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={b.trend7d}>
-              <CartesianGrid vertical={false} stroke={C.border} />
-              <XAxis dataKey="day" tick={{ fontSize: 11.5, fill: C.textMuted }} axisLine={{ stroke: C.border }} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: C.textMuted }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
-              <Tooltip contentStyle={{ borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 12.5 }} formatter={(v: any) => `${Number(v).toLocaleString()} MMK`} />
-              <Line type="monotone" dataKey="balance" stroke={C.primary} strokeWidth={2.5} dot={{ r: 3 }} />
+              <CartesianGrid vertical={false} stroke={CHART.line} />
+              <XAxis dataKey="day" tick={{ fontSize: 11.5, fill: CHART.muted }} axisLine={{ stroke: CHART.line }} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: CHART.muted }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`} />
+              <Tooltip contentStyle={{ borderRadius: 8, border: `1px solid ${CHART.line}`, fontSize: 12.5 }} formatter={(v: any) => `${Number(v).toLocaleString()} MMK`} />
+              <Line type="monotone" dataKey="balance" stroke={CHART.primary} strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <div className="card" style={{ padding: "18px 20px" }}>
-          <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 4 }}>Credit utilization</div>
-          <div style={{ height: 10, background: C.border, borderRadius: 6, overflow: "hidden", margin: "12px 0" }}>
-            <div style={{ height: "100%", width: `${utilization}%`, background: utilization > 85 ? C.danger : C.primaryLight }} />
+        <div className={`${CARD} p-5`}>
+          <div className="text-[13.5px] font-bold mb-1">Credit utilization</div>
+          <div className="h-2.5 bg-line rounded-md overflow-hidden my-3">
+            <div className={`h-full ${utilization > 85 ? "bg-danger" : "bg-primaryLight"}`} style={{ width: `${utilization}%` }} />
           </div>
-          <div style={{ fontSize: 12.5, color: C.textMuted }}>{utilization}% of {b.creditLimit.toLocaleString()} MMK limit used.</div>
+          <div className="text-[12.5px] text-muted">{utilization}% of {b.creditLimit.toLocaleString()} MMK limit used.</div>
         </div>
       </div>
-      <div className="card table-wrap" style={{ marginTop: 16 }}>
-        <div style={{ padding: "14px 16px", fontSize: 13.5, fontWeight: 700, borderBottom: `1px solid ${C.border}` }}>Active API configurations</div>
-        <table className="data-table">
-          <thead><tr>{["Name", "Environment", "Created", "Last used", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto mt-4`}>
+        <div className="px-4 py-3.5 text-[13.5px] font-bold border-b border-line">Active API configurations</div>
+        <table className="w-full border-collapse text-[13px] min-w-[560px]">
+          <thead><tr>{["Name", "Environment", "Created", "Last used", "Status"].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>{b.apiConfigs.map((cfg) => (
-            <tr key={cfg.name}><td style={{ fontWeight: 600 }}>{cfg.name}</td><td>{cfg.environment}</td><td>{cfg.createdOn}</td><td>{cfg.lastUsed}</td><td><StatusBadge status={cfg.status} /></td></tr>
+            <tr key={cfg.name}><td className={`${TD} font-semibold`}>{cfg.name}</td><td className={TD}>{cfg.environment}</td><td className={TD}>{cfg.createdOn}</td><td className={TD}>{cfg.lastUsed}</td><td className={TD}><StatusBadge status={cfg.status} /></td></tr>
           ))}</tbody>
         </table>
       </div>
@@ -445,17 +437,17 @@ function OperatorStatus() {
   return (
     <div>
       <SectionTitle desc="Live status of underlying telecom operators — tell an integration error from a carrier outage at a glance.">Operator status monitor</SectionTitle>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {operators.map((o) => (
-          <div key={o.name} className="card" style={{ padding: "14px 16px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <span style={{ fontWeight: 700, fontSize: 14.5 }}>{o.name}</span>
+          <div key={o.name} className={`${CARD} p-3.5`}>
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-bold text-[14.5px]">{o.name}</span>
               <SyncPulse ok={o.status === "up"} />
             </div>
-            <div style={{ fontSize: 12.5, color: o.status === "up" ? C.success : C.danger, fontWeight: 700, marginBottom: 8 }}>{o.status === "up" ? "Operational" : "Down"}</div>
-            <div style={{ fontSize: 12, color: C.textMuted, display: "flex", justifyContent: "space-between", marginBottom: 3 }}><span>Latency</span><span>{o.status === "up" ? `${o.latencyMs} ms` : "—"}</span></div>
-            <div style={{ fontSize: 12, color: C.textMuted, display: "flex", justifyContent: "space-between", marginBottom: 3 }}><span>Uptime (30d)</span><span>{o.uptime30d}%</span></div>
-            <div style={{ fontSize: 12, color: C.textMuted, display: "flex", justifyContent: "space-between" }}><span>Last incident</span><span>{o.lastIncident}</span></div>
+            <div className={`text-[12.5px] font-bold mb-2 ${o.status === "up" ? "text-success" : "text-danger"}`}>{o.status === "up" ? "Operational" : "Down"}</div>
+            <div className="text-xs text-muted flex justify-between mb-0.5"><span>Latency</span><span>{o.status === "up" ? `${o.latencyMs} ms` : "—"}</span></div>
+            <div className="text-xs text-muted flex justify-between mb-0.5"><span>Uptime (30d)</span><span>{o.uptime30d}%</span></div>
+            <div className="text-xs text-muted flex justify-between"><span>Last incident</span><span>{o.lastIncident}</span></div>
           </div>
         ))}
       </div>
@@ -478,41 +470,33 @@ function Merchants() {
   function openEdit(m: Merchant) { setForm(m); setModal(m); }
   function save() {
     if (!form.businessName || !form.contactEmail) return;
-    if (modal === "add") {
-      dispatch(addMerchant(form));
-      dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Onboarded merchant ${form.businessName}`));
-    } else if (modal) {
-      dispatch(updateMerchant({ ...(modal as Merchant), ...form }));
-      dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Updated merchant ${form.businessName}`));
-    }
+    if (modal === "add") { dispatch(addMerchant(form)); dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Onboarded merchant ${form.businessName}`)); }
+    else if (modal) { dispatch(updateMerchant({ ...(modal as Merchant), ...form })); dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Updated merchant ${form.businessName}`)); }
     setModal(null);
   }
   function remove(m: Merchant) {
-    if (confirm(`Remove merchant "${m.businessName}"? This cannot be undone.`)) {
-      dispatch(deleteMerchant(m.id));
-      dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Removed merchant ${m.businessName}`));
-    }
+    if (confirm(`Remove merchant "${m.businessName}"? This cannot be undone.`)) { dispatch(deleteMerchant(m.id)); dispatch(addAuditEntry(currentUser?.name || "System", "Merchants", `Removed merchant ${m.businessName}`)); }
   }
 
   return (
     <div>
       <SectionTitle desc="B2B merchant accounts that consume the AnyTop API. Kept separate from portal Users — merchants authenticate via API keys, not staff logins." action={<Btn onClick={openAdd}><Plus size={14} /> Add merchant</Btn>}>Merchants</SectionTitle>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr>{["Merchant ID", "Business name", "Contact", "Float balance", "Credit limit", "Status", "Onboarded", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[820px]">
+          <thead><tr>{["Merchant ID", "Business name", "Contact", "Float balance", "Credit limit", "Status", "Onboarded", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>
             {merchants.map((m) => (
               <tr key={m.id}>
-                <td className="mono">{m.merchantId}</td>
-                <td style={{ fontWeight: 600 }}>{m.businessName}</td>
-                <td><div>{m.contactEmail}</div><div className="mono" style={{ color: C.textMuted, fontSize: 12 }}>{m.contactPhone}</div></td>
-                <td>{m.floatBalance.toLocaleString()} MMK</td>
-                <td>{m.creditLimit.toLocaleString()} MMK</td>
-                <td><StatusBadge status={m.status} /></td>
-                <td style={{ color: C.textMuted }}>{m.onboardedDate}</td>
-                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <button onClick={() => openEdit(m)} style={{ background: "none", border: "none", cursor: "pointer", color: C.primary, marginRight: 8 }}><Pencil size={14} /></button>
-                  <button onClick={() => remove(m)} style={{ background: "none", border: "none", cursor: "pointer", color: C.danger }}><Trash2 size={14} /></button>
+                <td className={`${TD} ${MONO}`}>{m.merchantId}</td>
+                <td className={`${TD} font-semibold`}>{m.businessName}</td>
+                <td className={TD}><div>{m.contactEmail}</div><div className={`${MONO} text-muted`}>{m.contactPhone}</div></td>
+                <td className={TD}>{m.floatBalance.toLocaleString()} MMK</td>
+                <td className={TD}>{m.creditLimit.toLocaleString()} MMK</td>
+                <td className={TD}><StatusBadge status={m.status} /></td>
+                <td className={`${TD} text-muted`}>{m.onboardedDate}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>
+                  <button onClick={() => openEdit(m)} className="bg-transparent border-none cursor-pointer text-primary mr-2"><Pencil size={14} /></button>
+                  <button onClick={() => remove(m)} className="bg-transparent border-none cursor-pointer text-danger"><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}
@@ -521,16 +505,16 @@ function Merchants() {
       </div>
       {modal && (
         <Modal title={modal === "add" ? "Add merchant" : "Edit merchant"} onClose={() => setModal(null)}>
-          <Field label="Business name"><input style={inputStyle} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} /></Field>
-          <Field label="Contact email"><input style={inputStyle} value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></Field>
-          <Field label="Contact phone"><input style={inputStyle} value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></Field>
-          <Field label="Credit limit (MMK)"><input type="number" style={inputStyle} value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: Number(e.target.value) })} /></Field>
+          <Field label="Business name"><input className={INPUT} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} /></Field>
+          <Field label="Contact email"><input className={INPUT} value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></Field>
+          <Field label="Contact phone"><input className={INPUT} value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></Field>
+          <Field label="Credit limit (MMK)"><input type="number" className={INPUT} value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: Number(e.target.value) })} /></Field>
           <Field label="Status">
-            <select style={inputStyle} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Merchant["status"] })}>
+            <select className={INPUT} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Merchant["status"] })}>
               {["Active", "Suspended", "Pending Review"].map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+          <div className="flex justify-end gap-2 mt-1.5">
             <Btn variant="ghost" onClick={() => setModal(null)}>Cancel</Btn>
             <Btn onClick={save}>Save</Btn>
           </div>
@@ -566,20 +550,20 @@ function UsersPage() {
   return (
     <div>
       <SectionTitle desc="Portal staff accounts. Each user is assigned one permission-tier role." action={<Btn onClick={openAdd}><Plus size={14} /> Add user</Btn>}>User Management · Users</SectionTitle>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr>{["Name", "Email", "Role", "Status", "Last login", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[680px]">
+          <thead><tr>{["Name", "Email", "Role", "Status", "Last login", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
-                <td style={{ fontWeight: 600 }}>{u.name}</td>
-                <td className="mono">{u.email}</td>
-                <td>{u.role}</td>
-                <td><StatusBadge status={u.status} /></td>
-                <td style={{ color: C.textMuted }}>{u.lastLogin}</td>
-                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <button onClick={() => openEdit(u)} style={{ background: "none", border: "none", cursor: "pointer", color: C.primary, marginRight: 8 }}><Pencil size={14} /></button>
-                  <button onClick={() => remove(u)} style={{ background: "none", border: "none", cursor: "pointer", color: C.danger }}><Trash2 size={14} /></button>
+                <td className={`${TD} font-semibold`}>{u.name}</td>
+                <td className={`${TD} ${MONO}`}>{u.email}</td>
+                <td className={TD}>{u.role}</td>
+                <td className={TD}><StatusBadge status={u.status} /></td>
+                <td className={`${TD} text-muted`}>{u.lastLogin}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>
+                  <button onClick={() => openEdit(u)} className="bg-transparent border-none cursor-pointer text-primary mr-2"><Pencil size={14} /></button>
+                  <button onClick={() => remove(u)} className="bg-transparent border-none cursor-pointer text-danger"><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}
@@ -588,19 +572,19 @@ function UsersPage() {
       </div>
       {modal && (
         <Modal title={modal === "add" ? "Add user" : "Edit user"} onClose={() => setModal(null)}>
-          <Field label="Full name"><input style={inputStyle} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label="Email"><input style={inputStyle} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+          <Field label="Full name"><input className={INPUT} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="Email"><input className={INPUT} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
           <Field label="Role">
-            <select style={inputStyle} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+            <select className={INPUT} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               {roles.filter((r) => r.name !== "Merchant").map((r) => <option key={r.id}>{r.name}</option>)}
             </select>
           </Field>
           <Field label="Status">
-            <select style={inputStyle} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as PortalUser["status"] })}>
+            <select className={INPUT} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as PortalUser["status"] })}>
               {["Active", "Invited", "Suspended"].map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+          <div className="flex justify-end gap-2 mt-1.5">
             <Btn variant="ghost" onClick={() => setModal(null)}>Cancel</Btn>
             <Btn onClick={save}>Save</Btn>
           </div>
@@ -636,18 +620,18 @@ function RolesPage() {
   return (
     <div>
       <SectionTitle desc="Permission tiers assigned to users. System roles' names are locked; custom roles are fully editable." action={<Btn onClick={openAdd}><Plus size={14} /> Add role</Btn>}>User Management · Roles</SectionTitle>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr>{["Role", "Description", "Type", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[560px]">
+          <thead><tr>{["Role", "Description", "Type", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
           <tbody>
             {roles.map((r) => (
               <tr key={r.id}>
-                <td style={{ fontWeight: 700 }}>{r.name}</td>
-                <td style={{ color: C.textMuted, maxWidth: 380 }}>{r.description}</td>
-                <td>{r.isSystem ? <StatusBadge status="Active" /> : <span style={{ fontSize: 11.5, color: C.textMuted }}>Custom</span>}</td>
-                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <button onClick={() => openEdit(r)} style={{ background: "none", border: "none", cursor: "pointer", color: C.primary, marginRight: 8 }}><Pencil size={14} /></button>
-                  <button onClick={() => remove(r)} disabled={r.isSystem} style={{ background: "none", border: "none", cursor: r.isSystem ? "not-allowed" : "pointer", color: r.isSystem ? "#C9CFD6" : C.danger }}><Trash2 size={14} /></button>
+                <td className={`${TD} font-bold`}>{r.name}</td>
+                <td className={`${TD} text-muted max-w-[380px]`}>{r.description}</td>
+                <td className={TD}>{r.isSystem ? <StatusBadge status="Active" /> : <span className="text-[11.5px] text-muted">Custom</span>}</td>
+                <td className={`${TD} text-right whitespace-nowrap`}>
+                  <button onClick={() => openEdit(r)} className="bg-transparent border-none cursor-pointer text-primary mr-2"><Pencil size={14} /></button>
+                  <button onClick={() => remove(r)} disabled={r.isSystem} className={`bg-transparent border-none ${r.isSystem ? "cursor-not-allowed text-slate-300" : "cursor-pointer text-danger"}`}><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}
@@ -656,9 +640,9 @@ function RolesPage() {
       </div>
       {modal && (
         <Modal title={modal === "add" ? "Add role" : "Edit role"} onClose={() => setModal(null)}>
-          <Field label="Role name"><input style={inputStyle} value={form.name} disabled={modal !== "add" && (modal as Role).isSystem} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-          <Field label="Description"><textarea style={{ ...inputStyle, minHeight: 70, fontFamily: "inherit" }} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+          <Field label="Role name"><input className={INPUT} value={form.name} disabled={modal !== "add" && (modal as Role).isSystem} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <Field label="Description"><textarea className={`${INPUT} min-h-[70px] font-inherit`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+          <div className="flex justify-end gap-2 mt-1.5">
             <Btn variant="ghost" onClick={() => setModal(null)}>Cancel</Btn>
             <Btn onClick={save}>Save</Btn>
           </div>
@@ -678,20 +662,19 @@ function PermissionsPage() {
   return (
     <div>
       <SectionTitle desc="Control which pages each role can see. Admin always keeps full access to prevent lockout.">User Management · Permissions</SectionTitle>
-      <div className="card table-wrap">
-        <table className="data-table">
-          <thead><tr><th>Role</th>{pages.map((p) => <th key={p} style={{ fontSize: 11 }}>{PAGE_LABELS[p]}</th>)}</tr></thead>
+      <div className={`${CARD} overflow-x-auto`}>
+        <table className="w-full border-collapse text-[13px] min-w-[900px]">
+          <thead><tr><th className={TH}>Role</th>{pages.map((p) => <th key={p} className={`${TH} text-[11px]`}>{PAGE_LABELS[p]}</th>)}</tr></thead>
           <tbody>
             {roles.map((r) => (
               <tr key={r.id}>
-                <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{r.name}</td>
+                <td className={`${TD} font-bold whitespace-nowrap`}>{r.name}</td>
                 {pages.map((p) => {
                   const isAdmin = r.name === "Admin";
                   const checked = isAdmin || (permissions[r.name] || []).includes(p);
                   return (
-                    <td key={p} style={{ textAlign: "center" }}>
-                      <input type="checkbox" checked={checked} disabled={isAdmin}
-                        onChange={() => dispatch(togglePermission({ role: r.name, page: p }))} />
+                    <td key={p} className={`${TD} text-center`}>
+                      <input type="checkbox" checked={checked} disabled={isAdmin} onChange={() => dispatch(togglePermission({ role: r.name, page: p }))} />
                     </td>
                   );
                 })}
@@ -730,28 +713,28 @@ function SecurityKeys() {
   return (
     <div>
       <SectionTitle desc="View the active RSA public key and submit a rotation request for security compliance. Admin-tier only.">Security · key management</SectionTitle>
-      <div className="card" style={{ padding: "18px 20px", maxWidth: 520, marginBottom: 18 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+      <div className={`${CARD} p-5 max-w-[520px] mb-5`}>
+        <div className="flex justify-between flex-wrap gap-3">
           <div>
-            <div style={{ fontSize: 12.5, color: C.textMuted, marginBottom: 4 }}>Current key fingerprint · {sec.environment}</div>
-            <div className="mono" style={{ fontSize: 13.5 }}>{sec.currentFingerprint}</div>
+            <div className="text-[12.5px] text-muted mb-1">Current key fingerprint · {sec.environment}</div>
+            <div className={`${MONO} text-[13.5px]`}>{sec.currentFingerprint}</div>
           </div>
           <div>
-            <div style={{ fontSize: 12.5, color: C.textMuted, marginBottom: 4 }}>Expires</div>
-            <div style={{ fontSize: 13.5 }}>{sec.expires}</div>
+            <div className="text-[12.5px] text-muted mb-1">Expires</div>
+            <div className="text-[13.5px]">{sec.expires}</div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, marginTop: 18, flexWrap: "wrap" }}>
+        <div className="flex gap-2 mt-5 flex-wrap">
           <Btn disabled={!isAdmin || rotating} onClick={rotate}><KeyRound size={14} /> {rotating ? "Rotating…" : "Request key rotation"}</Btn>
           <Btn variant="ghost" onClick={downloadKey}><Download size={14} /> Download public key</Btn>
         </div>
-        {!isAdmin && <div style={{ fontSize: 12, color: C.textMuted, marginTop: 10 }}>Only Admin-tier staff can rotate keys.</div>}
+        {!isAdmin && <div className="text-xs text-muted mt-2.5">Only Admin-tier staff can rotate keys.</div>}
       </div>
-      <div className="card table-wrap">
-        <div style={{ padding: "14px 16px", fontSize: 13.5, fontWeight: 700, borderBottom: `1px solid ${C.border}` }}>Rotation history</div>
-        <table className="data-table">
-          <thead><tr>{["Date", "Rotated by", "Fingerprint"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{sec.history.map((h, i) => <tr key={i}><td>{h.date}</td><td>{h.rotatedBy}</td><td className="mono">{h.fingerprint}</td></tr>)}</tbody>
+      <div className={`${CARD} overflow-x-auto`}>
+        <div className="px-4 py-3.5 text-[13.5px] font-bold border-b border-line">Rotation history</div>
+        <table className="w-full border-collapse text-[13px] min-w-[480px]">
+          <thead><tr>{["Date", "Rotated by", "Fingerprint"].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
+          <tbody>{sec.history.map((h, i) => <tr key={i}><td className={TD}>{h.date}</td><td className={TD}>{h.rotatedBy}</td><td className={`${TD} ${MONO}`}>{h.fingerprint}</td></tr>)}</tbody>
         </table>
       </div>
     </div>
@@ -767,29 +750,29 @@ function MerchantProfile() {
   const [form, setForm] = useState(profile);
   const [saved, setSaved] = useState(false);
 
-  function save() { dispatch(updateProfile(form)); dispatch(addAuditEntry(currentUser?.name || "System", "Profile", "Updated Profile")); setSaved(true); }
+  function save() { dispatch(updateProfile(form)); dispatch(addAuditEntry(currentUser?.name || "System", "Profile", "Updated merchant profile")); setSaved(true); }
 
   return (
     <div>
       <SectionTitle desc="Business and contact information for this merchant node. Editing requires Admin-tier.">Profile</SectionTitle>
-      <div className="card" style={{ padding: "18px 20px", maxWidth: 520 }}>
-        <Field label="Business name"><input style={inputStyle} disabled={!isAdmin} value={form.businessName} onChange={(e) => { setForm({ ...form, businessName: e.target.value }); setSaved(false); }} /></Field>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} className="two-col">
-          <Field label="Registration No."><input style={inputStyle} disabled={!isAdmin} value={form.registrationNo} onChange={(e) => { setForm({ ...form, registrationNo: e.target.value }); setSaved(false); }} /></Field>
-          <Field label="Tax ID"><input style={inputStyle} disabled={!isAdmin} value={form.taxId} onChange={(e) => { setForm({ ...form, taxId: e.target.value }); setSaved(false); }} /></Field>
+      <div className={`${CARD} p-5 max-w-[520px]`}>
+        <Field label="Business name"><input className={INPUT} disabled={!isAdmin} value={form.businessName} onChange={(e) => { setForm({ ...form, businessName: e.target.value }); setSaved(false); }} /></Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Registration No."><input className={INPUT} disabled={!isAdmin} value={form.registrationNo} onChange={(e) => { setForm({ ...form, registrationNo: e.target.value }); setSaved(false); }} /></Field>
+          <Field label="Tax ID"><input className={INPUT} disabled={!isAdmin} value={form.taxId} onChange={(e) => { setForm({ ...form, taxId: e.target.value }); setSaved(false); }} /></Field>
         </div>
-        <Field label="Address"><input style={inputStyle} disabled={!isAdmin} value={form.address} onChange={(e) => { setForm({ ...form, address: e.target.value }); setSaved(false); }} /></Field>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} className="two-col">
-          <Field label="Contact email"><input style={inputStyle} disabled={!isAdmin} value={form.contactEmail} onChange={(e) => { setForm({ ...form, contactEmail: e.target.value }); setSaved(false); }} /></Field>
-          <Field label="Contact phone"><input className="mono" style={inputStyle} disabled={!isAdmin} value={form.contactPhone} onChange={(e) => { setForm({ ...form, contactPhone: e.target.value }); setSaved(false); }} /></Field>
+        <Field label="Address"><input className={INPUT} disabled={!isAdmin} value={form.address} onChange={(e) => { setForm({ ...form, address: e.target.value }); setSaved(false); }} /></Field>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Contact email"><input className={INPUT} disabled={!isAdmin} value={form.contactEmail} onChange={(e) => { setForm({ ...form, contactEmail: e.target.value }); setSaved(false); }} /></Field>
+          <Field label="Contact phone"><input className={`${INPUT} ${MONO}`} disabled={!isAdmin} value={form.contactPhone} onChange={(e) => { setForm({ ...form, contactPhone: e.target.value }); setSaved(false); }} /></Field>
         </div>
-        <Field label="Settlement bank account"><input style={inputStyle} disabled={!isAdmin} value={form.bankAccount} onChange={(e) => { setForm({ ...form, bankAccount: e.target.value }); setSaved(false); }} /></Field>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "14px 0" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><input type="checkbox" disabled={!isAdmin} checked={form.notifyOnFailure} onChange={(e) => { setForm({ ...form, notifyOnFailure: e.target.checked }); setSaved(false); }} /> Notify me on failed transactions</label>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}><input type="checkbox" disabled={!isAdmin} checked={form.notifyDailySummary} onChange={(e) => { setForm({ ...form, notifyDailySummary: e.target.checked }); setSaved(false); }} /> Send daily summary email</label>
+        <Field label="Settlement bank account"><input className={INPUT} disabled={!isAdmin} value={form.bankAccount} onChange={(e) => { setForm({ ...form, bankAccount: e.target.value }); setSaved(false); }} /></Field>
+        <div className="flex flex-col gap-2 my-3.5">
+          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" disabled={!isAdmin} checked={form.notifyOnFailure} onChange={(e) => { setForm({ ...form, notifyOnFailure: e.target.checked }); setSaved(false); }} /> Notify me on failed transactions</label>
+          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" disabled={!isAdmin} checked={form.notifyDailySummary} onChange={(e) => { setForm({ ...form, notifyDailySummary: e.target.checked }); setSaved(false); }} /> Send daily summary email</label>
         </div>
         <Btn disabled={!isAdmin} onClick={save}>{saved ? "Saved" : "Save changes"}</Btn>
-        {!isAdmin && <div style={{ fontSize: 12, color: C.textMuted, marginTop: 10 }}>Only Admin-tier staff can edit profile details.</div>}
+        {!isAdmin && <div className="text-xs text-muted mt-2.5">Only Admin-tier staff can edit profile details.</div>}
       </div>
     </div>
   );
@@ -810,38 +793,36 @@ export default function PortalApp() {
   const permissions = useAppSelector((s) => s.permissions);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  if (!auth.isAuthenticated || !auth.currentUser) {
-    return (
-      <>
-        <GlobalStyle />
-        <Login />
-      </>
-    );
-  }
+  if (!auth.isAuthenticated || !auth.currentUser) return <Login />;
 
   const role = auth.currentUser.role;
   const allowed = role === "Admin" ? Object.keys(PAGE_LABELS) : (permissions[role] || []);
   const activeView = allowed.includes(ui.view) ? ui.view : (allowed[0] || "dashboard");
-  const ActiveComponent = VIEWS[activeView] || (() => <div style={{ color: C.textMuted }}>You don't have access to any pages yet. Ask an Admin to grant permissions.</div>);
+  const ActiveComponent = VIEWS[activeView] || (() => <div className="text-muted">You don't have access to any pages yet. Ask an Admin to grant permissions.</div>);
 
   function doLogout() {
     dispatch(addAuditEntry(auth.currentUser!.name, "Security", "Logged out"));
     dispatch(logout());
   }
 
+  const sidebarWidthCls = ui.sidebarCollapsed ? "lg:w-[66px]" : "lg:w-[226px]";
+  const labelCls = ui.sidebarCollapsed ? "lg:hidden" : "";
+
   return (
-    <div className="portal-shell">
-      <GlobalStyle />
-      {ui.mobileOpen && <div className="backdrop" onClick={() => dispatch(closeMobileSidebar())} />}
-      <aside className={`sidebar ${ui.sidebarCollapsed ? "collapsed" : ""} ${ui.mobileOpen ? "mobileOpen" : ""}`}>
-        <div className="brand-row">
+    <div className="flex h-screen bg-canvas">
+      {ui.mobileOpen && <div onClick={() => dispatch(closeMobileSidebar())} className="fixed inset-0 bg-navy/45 z-40 lg:hidden" />}
+      <aside className={`bg-navy flex flex-col shrink-0 overflow-hidden transition-[width] duration-200
+        fixed inset-y-0 left-0 z-50 h-screen w-60 transition-transform
+        ${ui.mobileOpen ? "translate-x-0" : "-translate-x-full"}
+        lg:static lg:h-auto lg:translate-x-0 ${sidebarWidthCls}`}>
+        <div className="flex items-center gap-2.5 px-4 pt-5 pb-3.5 whitespace-nowrap">
           <SyncPulse ok size={8} />
-          <div className="brand-text">
-            <div className="brand-name">Byte Bridges</div>
-            <div className="brand-sub">ANYTOP PORTAL</div>
+          <div className={labelCls}>
+            <div className="text-white font-display font-bold text-[14.5px] leading-tight">Byte Bridges</div>
+            <div className="text-sidebarMuted text-[10px] tracking-wide">ANYTOP PORTAL</div>
           </div>
         </div>
-        <nav className="nav-scroll">
+        <nav className="flex-1 px-2 py-1.5 overflow-y-auto">
           {NAV_ORDER.map((id) => {
             const group = NAV_GROUPS.find((g) => g.id === id);
             if (group) {
@@ -851,14 +832,18 @@ export default function PortalApp() {
               const groupActive = visibleChildren.includes(activeView);
               return (
                 <div key={id}>
-                  <button className={`nav-item ${groupActive ? "active" : ""}`} onClick={() => dispatch(toggleUserMgmtGroup())}>
-                    <Icon size={16} /><span className="nav-label">{group.label}</span>
-                    <span className="nav-label" style={{ marginLeft: "auto" }}>{ui.userMgmtOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
+                  <button onClick={() => dispatch(toggleUserMgmtGroup())}
+                    className={`flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 mb-0.5 rounded-lg border-none cursor-pointer text-[13px] whitespace-nowrap
+                      ${groupActive ? "bg-primaryLight/20 text-white font-semibold" : "bg-transparent text-sidebarMuted font-medium"}`}>
+                    <Icon size={16} /><span className={labelCls}>{group.label}</span>
+                    <span className={`ml-auto ${labelCls}`}>{ui.userMgmtOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>
                   </button>
                   {ui.userMgmtOpen && (
-                    <div className="nav-sub nav-label">
+                    <div className={`flex flex-col ${labelCls}`}>
                       {visibleChildren.map((c) => (
-                        <button key={c} className={`nav-item sub ${activeView === c ? "active" : ""}`} onClick={() => dispatch(setView(c))}>
+                        <button key={c} onClick={() => dispatch(setView(c))}
+                          className={`text-left pl-8 pr-2.5 py-2 mb-0.5 rounded-lg border-none cursor-pointer text-[12.5px]
+                            ${activeView === c ? "bg-primaryLight/20 text-white font-semibold" : "bg-transparent text-sidebarMuted font-medium"}`}>
                           {NAV_ITEMS[c].label}
                         </button>
                       ))}
@@ -871,111 +856,48 @@ export default function PortalApp() {
             const item = NAV_ITEMS[id];
             const Icon = item.icon;
             return (
-              <button key={id} className={`nav-item ${activeView === id ? "active" : ""}`} onClick={() => dispatch(setView(id))}>
-                <Icon size={16} /><span className="nav-label">{item.label}</span>
+              <button key={id} onClick={() => dispatch(setView(id))}
+                className={`flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 mb-0.5 rounded-lg border-none cursor-pointer text-[13px] whitespace-nowrap
+                  ${activeView === id ? "bg-primaryLight/20 text-white font-semibold" : "bg-transparent text-sidebarMuted font-medium"}`}>
+                <Icon size={16} /><span className={labelCls}>{item.label}</span>
               </button>
             );
           })}
         </nav>
-        <div className="sidebar-footer">
-          <button className="collapse-toggle" onClick={() => dispatch(toggleSidebarCollapsed())}>
+        <div className="hidden lg:block px-2 py-3.5 border-t border-white/10">
+          <button onClick={() => dispatch(toggleSidebarCollapsed())}
+            className="flex items-center gap-2 w-full bg-transparent border-none text-sidebarMuted text-[12.5px] cursor-pointer px-2.5 py-2 rounded-lg hover:bg-white/5">
             {ui.sidebarCollapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
-            <span className="nav-label">Collapse</span>
+            <span className={labelCls}>Collapse</span>
           </button>
         </div>
       </aside>
 
-      <main className="main-content">
-        <header className="topbar">
-          <button className="hamburger-btn" onClick={() => dispatch(toggleMobileSidebar())}><Menu size={20} /></button>
-          <div style={{ flex: 1 }} />
-          <div style={{ position: "relative" }}>
-            <button className="user-chip" onClick={() => setUserMenuOpen((m) => !m)}>
-              <span className="avatar">{auth.currentUser.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
-              <span className="user-chip-text">
-                <span className="user-chip-name">{auth.currentUser.name}</span>
-                <span className="user-chip-role">{auth.currentUser.role}</span>
+      <main className="flex-1 flex flex-col min-w-0">
+        <header className="h-[58px] border-b border-line flex items-center px-5 bg-white shrink-0 gap-3">
+          <button onClick={() => dispatch(toggleMobileSidebar())} className="lg:hidden bg-transparent border-none cursor-pointer text-ink"><Menu size={20} /></button>
+          <div className="flex-1" />
+          <div className="relative">
+            <button onClick={() => setUserMenuOpen((m) => !m)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full border border-line bg-white cursor-pointer">
+              <span className="w-7 h-7 rounded-full bg-primaryLight text-white flex items-center justify-center text-[11.5px] font-bold shrink-0">
+                {auth.currentUser.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+              </span>
+              <span className="hidden sm:flex flex-col text-left leading-tight">
+                <span className="text-[12.5px] font-semibold">{auth.currentUser.name}</span>
+                <span className="text-[10.5px] text-muted">{auth.currentUser.role}</span>
               </span>
               <ChevronDown size={14} />
             </button>
             {userMenuOpen && (
-              <div className="dropdown-card">
-                <button className="dropdown-item" onClick={() => { dispatch(setView("profile")); setUserMenuOpen(false); }}><UserCog size={14} /> Profile</button>
-                <button className="dropdown-item danger" onClick={doLogout}><LogOut size={14} /> Logout</button>
+              <div className={`absolute right-0 top-11 ${CARD} shadow-lg z-20 min-w-[190px] p-1.5`}>
+                <button onClick={() => { dispatch(setView("profile")); setUserMenuOpen(false); }} className="flex items-center gap-2 w-full text-left px-2.5 py-2 rounded-md border-none bg-transparent text-[13px] cursor-pointer hover:bg-slate-50"><UserCog size={14} /> Profile</button>
+                <button onClick={doLogout} className="flex items-center gap-2 w-full text-left px-2.5 py-2 rounded-md border-none bg-transparent text-[13px] cursor-pointer text-danger hover:bg-slate-50"><LogOut size={14} /> Logout</button>
               </div>
             )}
           </div>
         </header>
-        <div className="content-scroll"><ActiveComponent /></div>
+        <div className="flex-1 overflow-auto p-4 sm:p-7"><ActiveComponent /></div>
       </main>
     </div>
-  );
-}
-
-function GlobalStyle() {
-  return (
-    <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-      @keyframes atPulse { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(2.4); opacity: 0; } }
-      * { box-sizing: border-box; }
-      body, .portal-shell { font-family: 'Inter', sans-serif; color: ${C.text}; }
-      .card { background: #fff; border: 1px solid ${C.border}; border-radius: 12px; }
-      .mono { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; }
-      .table-wrap { overflow-x: auto; }
-      .data-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
-      .data-table th { text-align: left; padding: 10px 14px; font-size: 11px; color: ${C.textMuted}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; background: #F8FAFC; white-space: nowrap; }
-      .data-table td { padding: 10px 14px; border-top: 1px solid ${C.border}; }
-
-      .portal-shell { display: flex; height: 100vh; background: ${C.bg}; }
-      .sidebar { width: 226px; background: ${C.sidebar}; display: flex; flex-direction: column; flex-shrink: 0; transition: width .2s ease; overflow: hidden; }
-      .sidebar.collapsed { width: 66px; }
-      .brand-row { display: flex; align-items: center; gap: 9px; padding: 18px 16px 14px; white-space: nowrap; }
-      .brand-name { color: #fff; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14.5px; line-height: 1.1; }
-      .brand-sub { color: ${C.sidebarText}; font-size: 10px; letter-spacing: 0.5px; }
-      .nav-scroll { flex: 1; padding: 6px 8px; overflow-y: auto; }
-      .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; margin-bottom: 2px; border-radius: 8px; border: none; cursor: pointer; background: transparent; color: ${C.sidebarText}; font-size: 13px; font-weight: 500; white-space: nowrap; }
-      .nav-item.active { background: rgba(42,129,198,0.22); color: #fff; font-weight: 600; }
-      .nav-item.sub { padding-left: 30px; font-size: 12.5px; }
-      .nav-sub { display: flex; flex-direction: column; }
-      .sidebar-footer { padding: 10px 8px 14px; border-top: 1px solid rgba(255,255,255,0.08); }
-      .collapse-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none; color: ${C.sidebarText}; font-size: 12.5px; cursor: pointer; padding: 8px 10px; border-radius: 8px; }
-      .collapse-toggle:hover { background: rgba(255,255,255,0.06); }
-      .sidebar.collapsed .nav-label, .sidebar.collapsed .brand-text { display: none; }
-
-      .main-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-      .topbar { height: 58px; border-bottom: 1px solid ${C.border}; display: flex; align-items: center; padding: 0 20px; background: #fff; flex-shrink: 0; gap: 12px; }
-      .hamburger-btn { display: none; background: none; border: none; cursor: pointer; color: ${C.text}; }
-      .content-scroll { flex: 1; overflow: auto; padding: 24px 26px; }
-
-      .user-chip { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 5px; border-radius: 24px; border: 1px solid ${C.border}; background: #fff; cursor: pointer; }
-      .avatar { width: 28px; height: 28px; border-radius: 50%; background: ${C.primaryLight}; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; flex-shrink: 0; }
-      .user-chip-text { display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
-      .user-chip-name { font-size: 12.5px; font-weight: 600; }
-      .user-chip-role { font-size: 10.5px; color: ${C.textMuted}; }
-      .dropdown-card { position: absolute; right: 0; top: 44px; background: #fff; border: 1px solid ${C.border}; border-radius: 10px; box-shadow: 0 8px 24px rgba(3,25,47,0.12); z-index: 20; min-width: 190px; padding: 6px; }
-      .dropdown-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 7px; border: none; background: none; font-size: 13px; cursor: pointer; color: ${C.text}; }
-      .dropdown-item:hover { background: #F4F6FA; }
-      .dropdown-item.danger { color: ${C.danger}; }
-
-      .backdrop { display: none; }
-      .dash-grid { grid-template-columns: 1.3fr 1fr; }
-      .two-col { grid-template-columns: 1fr 1fr; }
-
-      @media (max-width: 1024px) {
-        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 240px; transform: translateX(-100%); transition: transform .25s ease; z-index: 50; }
-        .sidebar.collapsed { width: 240px; }
-        .sidebar.collapsed .nav-label, .sidebar.collapsed .brand-text { display: block; }
-        .sidebar.mobileOpen { transform: translateX(0); }
-        .sidebar-footer { display: none; }
-        .hamburger-btn { display: inline-flex; }
-        .backdrop { display: block; position: fixed; inset: 0; background: rgba(3,25,47,0.45); z-index: 40; }
-        .dash-grid { grid-template-columns: 1fr; }
-      }
-      @media (max-width: 640px) {
-        .content-scroll { padding: 16px; }
-        .two-col { grid-template-columns: 1fr; }
-        .user-chip-text { display: none; }
-      }
-    `}</style>
   );
 }
